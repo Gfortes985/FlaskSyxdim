@@ -1,0 +1,42 @@
+/* Дополнительные стили к Bootstrap */
+:root {
+  --journal-sidebar-width: 0;
+}
+
+body {
+  min-height: 100vh;
+  background-color: #f4f6f9;
+}
+
+.navbar-brand {
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.card.stat-card {
+  border: none;
+  border-radius: 0.5rem;
+  box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+}
+
+.card.stat-card .card-body {
+  padding: 1.25rem;
+}
+
+.card.stat-card .stat-value {
+  font-size: 1.75rem;
+  font-weight: 700;
+}
+
+.table-actions .btn {
+  margin-right: 0.25rem;
+  margin-bottom: 0.25rem;
+}
+
+main.container-fluid {
+  max-width: 1400px;
+}
+
+canvas {
+  max-height: 320px;
+}

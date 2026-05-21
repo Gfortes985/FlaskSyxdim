@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Статистика — Журнал смен{% endblock %}
+{% block head_extra %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+{% endblock %}
+{% block content %}
+<h1 class="h3 mb-2">Отчёты и статистика</h1>
+<p class="text-muted">Период: {{ period_start.strftime('%d.%m.%Y') }} — {{ period_end.strftime('%d.%m.%Y') }}</p>
+
+<div class="card mb-4 shadow-sm">
+  <div class="card-header">Общая статистика (за период)</div>
+  <div class="table-responsive">
+    <table class="table mb-0">
+      <tbody>
+        <tr><th width="40%">Количество отчётов</th><td>{{ report_count }}</td></tr>
+        <tr><th>Суммарный фактический выпуск</th><td>{{ total_actual }} шт.</td></tr>
+        <tr><th>Суммарный брак</th><td>{{ total_defect }} шт.</td></tr>
+        <tr><th>Суммарный простой</th><td>{{ total_downtime }} мин</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="card shadow-sm h-100">
+      <div class="card-header">Выпуск по датам</div>
+      <div class="card-body">
+        <canvas id="chartProduction"></canvas>
+        <p id="noProduction" class="text-muted small mb-0 d-none">Нет данных для графика.</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card shadow-sm h-100">
+      <div class="card-header">Брак по датам</div>
+      <div class="card-body">
+        <canvas id="chartDefects"></canvas>
+        <p id="noDefects" class="text-muted small mb-0 d-none">Нет данных для графика.</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card shadow-sm h-100">
+      <div class="card-header">Простои по датам</div>
+      <div class="card-body">
+        <canvas id="chartDowntime"></canvas>
+        <p id="noDowntime" class="text-muted small mb-0 d-none">Нет данных для графика.</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card shadow-sm h-100">
+      <div class="card-header">Причины простоев</div>
+      <div class="card-body">
+        <canvas id="chartReasons"></canvas>
+        <p id="noReasons" class="text-muted small mb-0 d-none">Нет данных для диаграммы.</p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Главная — Журнал смен{% endblock %}
+{% block content %}
+<h1 class="h3 mb-4">Панель управления</h1>
+<p class="text-muted">Показатели за сегодня: <strong>{{ today.strftime('%d.%m.%Y') }}</strong></p>
+
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-4">
+    <div class="card stat-card h-100">
+      <div class="card-body">
+        <div class="text-muted small">Отчётов за сегодня</div>
+        <div class="stat-value text-primary">{{ report_count }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-4">
+    <div class="card stat-card h-100">
+      <div class="card-body">
+        <div class="text-muted small">Фактический выпуск, шт.</div>
+        <div class="stat-value text-success">{{ total_actual }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-4">
+    <div class="card stat-card h-100">
+      <div class="card-body">
+        <div class="text-muted small">Брак, шт.</div>
+        <div class="stat-value text-danger">{{ total_defect }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-4">
+    <div class="card stat-card h-100">
+      <div class="card-body">
+        <div class="text-muted small">Суммарные простои, мин</div>
+        <div class="stat-value text-warning">{{ total_downtime }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-4">
+    <div class="card stat-card h-100">
+      <div class="card-body">
+        <div class="text-muted small">Аварий (по сводке отчётов)</div>
+        <div class="stat-value text-dark">{{ accidents_today }}</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="d-flex justify-content-between align-items-center mb-2">
+  <h2 class="h5 mb-0">Последние сменные отчёты</h2>
+  {% if current_user.role in ('operator', 'admin') %}
+  <a href="{{ url_for('shifts_new') }}" class="btn btn-sm btn-primary">Новый отчёт</a>
+  {% endif %}
+</div>
+<div class="card shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-hover mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Дата</th>
+          <th>Смена</th>
+          <th>Линия</th>
+          <th>Факт</th>
+          <th>Статус</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in recent_reports %}
+        <tr>
+          <td>{{ r.date.strftime('%d.%m.%Y') }}</td>
+          <td>{{ r.shift_type }}</td>
+          <td>{{ r.line.name }}</td>
+          <td>{{ r.actual_quantity }}</td>
+          <td><span class="badge bg-{{ report_status_badge_class(r.status) }}">{{ r.status }}</span></td>
+          <td><a href="{{ url_for('shifts_detail', id=r.id) }}" class="btn btn-sm btn-outline-primary">Открыть</a></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="text-center text-muted py-4">Нет записей</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

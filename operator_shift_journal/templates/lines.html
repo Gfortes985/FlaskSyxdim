@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Производственные линии — Журнал смен{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h1 class="h3 mb-0">Производственные линии</h1>
+  {% if current_user.role == 'admin' %}
+  <a href="{{ url_for('lines_new') }}" class="btn btn-primary">Добавить линию</a>
+  {% endif %}
+</div>
+
+<div class="card shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-hover mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Название</th>
+          <th>Расположение</th>
+          <th>Статус</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for line in lines %}
+        <tr>
+          <td>{{ line.name }}</td>
+          <td>{{ line.location or '—' }}</td>
+          <td><span class="badge bg-{{ line_equipment_badge_class(line.status) }}">{{ line.status }}</span></td>
+          <td class="text-end text-nowrap">
+            {% if current_user.role == 'admin' %}
+            <a href="{{ url_for('lines_edit', id=line.id) }}" class="btn btn-sm btn-outline-primary">Изменить</a>
+            <form class="d-inline" method="post" action="{{ url_for('lines_delete', id=line.id) }}" onsubmit="return confirm('Удалить линию?');">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-sm btn-outline-danger">Удалить</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="4" class="text-center text-muted py-4">Нет линий</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

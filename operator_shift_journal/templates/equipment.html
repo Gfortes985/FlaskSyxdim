@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Оборудование — Журнал смен{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h1 class="h3 mb-0">Оборудование</h1>
+  {% if current_user.role == 'admin' %}
+  <a href="{{ url_for('equipment_new') }}" class="btn btn-primary">Добавить</a>
+  {% endif %}
+</div>
+
+<div class="card shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-hover mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Название</th>
+          <th>Линия</th>
+          <th>Тип</th>
+          <th>Инв. №</th>
+          <th>Статус</th>
+          <th>Обслуживание</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in items %}
+        <tr>
+          <td>{{ item.name }}</td>
+          <td>{{ item.line.name }}</td>
+          <td>{{ item.equipment_type or '—' }}</td>
+          <td>{{ item.inventory_number or '—' }}</td>
+          <td><span class="badge bg-{{ line_equipment_badge_class(item.status) }}">{{ item.status }}</span></td>
+          <td>{% if item.last_service_date %}{{ item.last_service_date.strftime('%d.%m.%Y') }}{% else %}—{% endif %}</td>
+          <td class="text-end text-nowrap">
+            {% if current_user.role == 'admin' %}
+            <a href="{{ url_for('equipment_edit', id=item.id) }}" class="btn btn-sm btn-outline-primary">Изменить</a>
+            <form class="d-inline" method="post" action="{{ url_for('equipment_delete', id=item.id) }}" onsubmit="return confirm('Удалить оборудование?');">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-sm btn-outline-danger">Удалить</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="text-center text-muted py-4">Нет записей</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

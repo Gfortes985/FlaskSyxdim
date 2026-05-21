@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} — Журнал смен{% endblock %}
+{% block content %}
+<h1 class="h3 mb-4">{{ title }}</h1>
+<div class="card shadow-sm">
+  <div class="card-body">
+    <form method="post">
+      {{ form.hidden_tag() }}
+      <div class="row">
+        <div class="col-md-4 mb-3">
+          {{ form.date.label(class="form-label") }}
+          {{ form.date(class="form-control") }}
+          {% for e in form.date.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+        </div>
+        <div class="col-md-4 mb-3">
+          {{ form.shift_type.label(class="form-label") }}
+          {{ form.shift_type(class="form-select") }}
+          {% for e in form.shift_type.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+        </div>
+        <div class="col-md-4 mb-3">
+          {{ form.line_id.label(class="form-label") }}
+          {{ form.line_id(class="form-select") }}
+          {% for e in form.line_id.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+        </div>
+      </div>
+      <div class="row">
+        <div class="col-md-4 mb-3">
+          {{ form.planned_quantity.label(class="form-label") }}
+          {{ form.planned_quantity(class="form-control") }}
+          {% for e in form.planned_quantity.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+        </div>
+        <div class="col-md-4 mb-3">
+          {{ form.actual_quantity.label(class="form-label") }}
+          {{ form.actual_quantity(class="form-control") }}
+          {% for e in form.actual_quantity.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+        </div>
+        <div class="col-md-4 mb-3">
+          {{ form.defect_quantity.label(class="form-label") }}
+          {{ form.defect_quantity(class="form-control") }}
+          {% for e in form.defect_quantity.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+        </div>
+      </div>
+      <div class="row">
+        <div class="col-md-4 mb-3">
+          {{ form.downtime_minutes.label(class="form-label") }}
+          {{ form.downtime_minutes(class="form-control") }}
+          {% for e in form.downtime_minutes.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+        </div>
+        <div class="col-md-4 mb-3">
+          {{ form.downtime_reason.label(class="form-label") }}
+          {{ form.downtime_reason(class="form-select") }}
+        </div>
+        <div class="col-md-4 mb-3">
+          {{ form.accidents_count.label(class="form-label") }}
+          {{ form.accidents_count(class="form-control") }}
+          {% for e in form.accidents_count.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+        </div>
+      </div>
+      {% if current_user.role == 'admin' %}
+      <div class="mb-3">
+        {{ form.status.label(class="form-label") }}
+        {{ form.status(class="form-select") }}
+        {% for e in form.status.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+      </div>
+      {% endif %}
+      <div class="mb-3">
+        {{ form.comment.label(class="form-label") }}
+        {{ form.comment(class="form-control", rows=3) }}
+      </div>
+      {{ form.submit(class="btn btn-primary") }}
+      <a href="{{ url_for('shifts_list') }}" class="btn btn-outline-secondary">Отмена</a>
+    </form>
+  </div>
+</div>
+{% endblock %}

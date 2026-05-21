@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}Сменные отчёты — Журнал смен{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+  <h1 class="h3 mb-0">Сменные отчёты</h1>
+  {% if current_user.role in ('operator', 'admin') %}
+  <a href="{{ url_for('shifts_new') }}" class="btn btn-primary">Новый отчёт</a>
+  {% endif %}
+</div>
+
+<div class="card mb-4">
+  <div class="card-header">Фильтры</div>
+  <div class="card-body">
+    <form class="row g-2 align-items-end" method="get">
+      <div class="col-md-2">
+        <label class="form-label small mb-0">Дата с</label>
+        <input type="date" name="date_from" class="form-control form-control-sm" value="{{ filters.get('date_from', '') }}">
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small mb-0">Дата по</label>
+        <input type="date" name="date_to" class="form-control form-control-sm" value="{{ filters.get('date_to', '') }}">
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small mb-0">Смена</label>
+        <select name="shift_type" class="form-select form-select-sm">
+          <option value="">Все</option>
+          {% for v in ['Утренняя', 'Дневная', 'Вечерняя', 'Ночная'] %}
+          <option value="{{ v }}" {% if filters.get('shift_type') == v %}selected{% endif %}>{{ v }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small mb-0">Линия</label>
+        <select name="line_id" class="form-select form-select-sm">
+          <option value="">Все</option>
+          {% for l in lines %}
+          <option value="{{ l.id }}" {% if filters.get('line_id') == (l.id | string) %}selected{% endif %}>{{ l.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small mb-0">Статус</label>
+        <select name="status" class="form-select form-select-sm">
+          <option value="">Все</option>
+          {% for s in ['Черновик', 'Отправлен', 'Проверен', 'На доработку', 'Закрыт'] %}
+          <option value="{{ s }}" {% if filters.get('status') == s %}selected{% endif %}>{{ s }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <button type="submit" class="btn btn-sm btn-outline-primary w-100">Применить</button>
+        <a href="{{ url_for('shifts_list') }}" class="btn btn-sm btn-outline-secondary w-100 mt-1">Сброс</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-striped table-hover mb-0 small">
+      <thead class="table-light">
+        <tr>
+          <th>Дата</th>
+          <th>Смена</th>
+          <th>Оператор</th>
+          <th>Линия</th>
+          <th>План</th>
+          <th>Факт</th>
+          <th>Брак</th>
+          <th>Простой</th>
+          <th>Выполнение плана</th>
+          <th>% брака</th>
+          <th>Статус</th>
+          <th>Действия</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in reports %}
+        {% set pc = r.plan_completion_percent() %}
+        {% set dp = r.defect_percent() %}
+        <tr>
+          <td>{{ r.date.strftime('%d.%m.%Y') }}</td>
+          <td>{{ r.shift_type }}</td>
+          <td>{{ r.operator.full_name }}</td>
+          <td>{{ r.line.name }}</td>
+          <td>{{ r.planned_quantity }}</td>
+          <td>{{ r.actual_quantity }}</td>
+          <td>{{ r.defect_quantity }}</td>
+          <td>{{ r.downtime_minutes }}</td>
+          <td>{% if pc is not none %}{{ '%.1f'|format(pc) }}%{% else %}—{% endif %}</td>
+          <td>{% if dp is not none %}{{ '%.1f'|format(dp) }}%{% else %}—{% endif %}</td>
+          <td><span class="badge bg-{{ report_status_badge_class(r.status) }}">{{ r.status }}</span></td>
+          <td class="table-actions text-nowrap">
+            <a href="{{ url_for('shifts_detail', id=r.id) }}" class="btn btn-sm btn-outline-secondary">Просмотр</a>
+            {% if current_user.role == 'admin' or (current_user.role == 'operator' and r.operator_id == current_user.id and r.status in ('Черновик', 'На доработку')) %}
+            <a href="{{ url_for('shifts_edit', id=r.id) }}" class="btn btn-sm btn-outline-primary">Изменить</a>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="12" class="text-center text-muted py-4">Нет отчётов по заданным условиям</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
