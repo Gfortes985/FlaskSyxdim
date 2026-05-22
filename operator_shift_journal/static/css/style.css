@@ -1,19 +1,23 @@
 /* Дополнительные стили к Bootstrap */
 :root {
+  /* Переменная оставлена для возможного сайдбара; сейчас ширина равна нулю. */
   --journal-sidebar-width: 0;
 }
 
 body {
+  /* Минимальная высота нужна, чтобы светлый фон занимал весь экран. */
   min-height: 100vh;
   background-color: #f4f6f9;
 }
 
 .navbar-brand {
+  /* Делает название участка визуально заметнее в верхней панели. */
   font-weight: 600;
   letter-spacing: 0.02em;
 }
 
 .card.stat-card {
+  /* KPI-карточки на главной выглядят легче стандартных Bootstrap card. */
   border: none;
   border-radius: 0.5rem;
   box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
@@ -24,19 +28,23 @@ body {
 }
 
 .card.stat-card .stat-value {
+  /* Большое число в KPI-карточке должно считываться первым. */
   font-size: 1.75rem;
   font-weight: 700;
 }
 
 .table-actions .btn {
+  /* Кнопки действий в таблицах не слипаются при переносе на узких экранах. */
   margin-right: 0.25rem;
   margin-bottom: 0.25rem;
 }
 
 main.container-fluid {
+  /* Ограничивает максимальную ширину контента на больших мониторах. */
   max-width: 1400px;
 }
 
 canvas {
+  /* Графики не должны растягивать карточки слишком высоко. */
   max-height: 320px;
 }

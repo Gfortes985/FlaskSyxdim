@@ -1,13 +1,16 @@
 {% extends "base.html" %}
 {% block title %}Сменные отчёты — Журнал смен{% endblock %}
 {% block content %}
+{# Таблица отчётов и фильтры используют данные, подготовленные маршрутом shifts_list(). #}
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
   <h1 class="h3 mb-0">Сменные отчёты</h1>
+  {# Кнопка создания скрыта для мастера: мастер только проверяет и меняет статус. #}
   {% if current_user.role in ('operator', 'admin') %}
   <a href="{{ url_for('shifts_new') }}" class="btn btn-primary">Новый отчёт</a>
   {% endif %}
 </div>
 
+{# Форма отправляется методом GET, поэтому выбранные фильтры видны в URL. #}
 <div class="card mb-4">
   <div class="card-header">Фильтры</div>
   <div class="card-body">
@@ -24,6 +27,7 @@
         <label class="form-label small mb-0">Смена</label>
         <select name="shift_type" class="form-select form-select-sm">
           <option value="">Все</option>
+          {# Значения смен должны совпадать с choices в forms.py. #}
           {% for v in ['Утренняя', 'Дневная', 'Вечерняя', 'Ночная'] %}
           <option value="{{ v }}" {% if filters.get('shift_type') == v %}selected{% endif %}>{{ v }}</option>
           {% endfor %}
@@ -33,6 +37,7 @@
         <label class="form-label small mb-0">Линия</label>
         <select name="line_id" class="form-select form-select-sm">
           <option value="">Все</option>
+          {# Список линий приходит из базы, чтобы фильтр отражал текущий справочник. #}
           {% for l in lines %}
           <option value="{{ l.id }}" {% if filters.get('line_id') == (l.id | string) %}selected{% endif %}>{{ l.name }}</option>
           {% endfor %}
@@ -76,6 +81,7 @@
       </thead>
       <tbody>
         {% for r in reports %}
+        {# Расчётные методы модели возвращают None, если деление невозможно. #}
         {% set pc = r.plan_completion_percent() %}
         {% set dp = r.defect_percent() %}
         <tr>
@@ -92,6 +98,7 @@
           <td><span class="badge bg-{{ report_status_badge_class(r.status) }}">{{ r.status }}</span></td>
           <td class="table-actions text-nowrap">
             <a href="{{ url_for('shifts_detail', id=r.id) }}" class="btn btn-sm btn-outline-secondary">Просмотр</a>
+            {# Оператор редактирует только свои черновики и отчёты на доработке. #}
             {% if current_user.role == 'admin' or (current_user.role == 'operator' and r.operator_id == current_user.id and r.status in ('Черновик', 'На доработку')) %}
             <a href="{{ url_for('shifts_edit', id=r.id) }}" class="btn btn-sm btn-outline-primary">Изменить</a>
             {% endif %}

@@ -1,12 +1,14 @@
 {% extends "base.html" %}
 {% block title %}Вход — Журнал смен{% endblock %}
 {% block content %}
+{# Форма входа отправляет логин и пароль в маршрут login(). #}
 <div class="row justify-content-center">
   <div class="col-md-5 col-lg-4">
     <h1 class="h3 mb-4">Вход в систему</h1>
     <div class="card shadow-sm">
       <div class="card-body">
         <form method="post">
+          {# hidden_tag добавляет CSRF-токен Flask-WTF. #}
           {{ form.hidden_tag() }}
           <div class="mb-3">
             {{ form.username.label(class="form-label") }}

@@ -1,11 +1,14 @@
 {% extends "base.html" %}
 {% block title %}{{ title }} — Журнал смен{% endblock %}
 {% block content %}
+{# Один шаблон используется и для создания, и для редактирования сменного отчёта. #}
 <h1 class="h3 mb-4">{{ title }}</h1>
 <div class="card shadow-sm">
   <div class="card-body">
     <form method="post">
+      {# hidden_tag выводит CSRF-токен и скрытые поля Flask-WTF. #}
       {{ form.hidden_tag() }}
+      {# Блок идентифицирует смену: дата, тип смены и производственная линия. #}
       <div class="row">
         <div class="col-md-4 mb-3">
           {{ form.date.label(class="form-label") }}
@@ -23,6 +26,7 @@
           {% for e in form.line_id.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
         </div>
       </div>
+      {# Производственные показатели вводятся как неотрицательные числа. #}
       <div class="row">
         <div class="col-md-4 mb-3">
           {{ form.planned_quantity.label(class="form-label") }}
@@ -40,6 +44,7 @@
           {% for e in form.defect_quantity.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
         </div>
       </div>
+      {# Простой, причина и аварии описывают отклонения от нормальной работы смены. #}
       <div class="row">
         <div class="col-md-4 mb-3">
           {{ form.downtime_minutes.label(class="form-label") }}
@@ -56,6 +61,7 @@
           {% for e in form.accidents_count.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
         </div>
       </div>
+      {# Статус в этой форме видит только администратор; оператор всегда сохраняет черновик. #}
       {% if current_user.role == 'admin' %}
       <div class="mb-3">
         {{ form.status.label(class="form-label") }}
@@ -63,6 +69,7 @@
         {% for e in form.status.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
       </div>
       {% endif %}
+      {# Комментарий хранит произвольные пояснения оператора к смене. #}
       <div class="mb-3">
         {{ form.comment.label(class="form-label") }}
         {{ form.comment(class="form-control", rows=3) }}

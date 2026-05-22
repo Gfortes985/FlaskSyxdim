@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Производственные линии — Журнал смен{% endblock %}
 {% block content %}
+{# Справочник линий доступен в меню администратора и используется в формах отчётов. #}
 <div class="d-flex justify-content-between align-items-center mb-4">
   <h1 class="h3 mb-0">Производственные линии</h1>
   {% if current_user.role == 'admin' %}
@@ -21,6 +22,7 @@
       </thead>
       <tbody>
         {% for line in lines %}
+        {# Цвет статуса выбирается общей helper-функцией из app.py. #}
         <tr>
           <td>{{ line.name }}</td>
           <td>{{ line.location or '—' }}</td>
@@ -29,6 +31,7 @@
             {% if current_user.role == 'admin' %}
             <a href="{{ url_for('lines_edit', id=line.id) }}" class="btn btn-sm btn-outline-primary">Изменить</a>
             <form class="d-inline" method="post" action="{{ url_for('lines_delete', id=line.id) }}" onsubmit="return confirm('Удалить линию?');">
+              {# Удаление делается POST-запросом с CSRF-защитой. #}
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <button type="submit" class="btn btn-sm btn-outline-danger">Удалить</button>
             </form>

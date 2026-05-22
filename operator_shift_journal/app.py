@@ -43,11 +43,15 @@ from models import Accident, Equipment, ProductionLine, ShiftReport, User, db
 
 load_dotenv()
 
+# Экземпляр Flask создаётся один раз на модуль. Дальше к нему подключаются:
+# конфигурация, база данных, CSRF-защита и менеджер авторизации.
 app = Flask(__name__)
 app.config.from_object(Config)
 db.init_app(app)
 csrf = CSRFProtect(app)
 
+# Flask-Login хранит id пользователя в сессии и на каждом запросе восстанавливает
+# объект User через функцию load_user ниже.
 login_manager = LoginManager(app)
 login_manager.login_view = "login"
 login_manager.login_message = "Пожалуйста, войдите для доступа к этой странице."
@@ -56,6 +60,7 @@ login_manager.login_message_category = "warning"
 
 @login_manager.user_loader
 def load_user(user_id):
+    """Вернуть пользователя по id, который Flask-Login достал из сессии."""
     return db.session.get(User, int(user_id))
 
 
@@ -63,8 +68,11 @@ def load_user(user_id):
 
 
 def admin_required(f):
+    """Декоратор для маршрутов, доступных только администратору."""
     @wraps(f)
     def wrapped(*args, **kwargs):
+        # current_user может быть анонимным, поэтому сначала проверяем авторизацию,
+        # а уже затем роль пользователя.
         if not current_user.is_authenticated or current_user.role != "admin":
             flash("Недостаточно прав (нужна роль администратора).", "danger")
             return redirect(url_for("index"))
@@ -74,6 +82,7 @@ def admin_required(f):
 
 
 def master_or_admin(f):
+    """Декоратор для действий, которые разрешены мастеру и администратору."""
     @wraps(f)
     def wrapped(*args, **kwargs):
         if not current_user.is_authenticated or current_user.role not in (
@@ -88,22 +97,30 @@ def master_or_admin(f):
 
 
 def operator_can_edit_report(report: ShiftReport) -> bool:
+    """Проверить, может ли текущий пользователь менять содержимое отчёта."""
+    # Администратор имеет полный доступ к отчётам.
     if current_user.role == "admin":
         return True
+    # Мастер участвует в согласовании, но не редактирует производственные цифры.
     if current_user.role == "master":
         return False  # мастер меняет только статус отдельной формой
+    # Оператор может редактировать только собственные отчёты.
     if report.operator_id != current_user.id:
         return False
+    # После отправки/проверки/закрытия отчёт становится недоступен для правки.
     return report.status in ("Черновик", "На доработку")
 
 
 def operator_can_delete_report(report: ShiftReport) -> bool:
+    """Проверить, может ли текущий пользователь удалить сменный отчёт."""
     if current_user.role == "admin":
         return True
+    # Удаление для неадминистраторов разрешено только операторам.
     if current_user.role != "operator":
         return False
     if report.operator_id != current_user.id:
         return False
+    # Удалять можно только рабочие версии отчёта, которые ещё не приняты в процесс.
     return report.status in ("Черновик", "На доработку")
 
 
@@ -112,7 +129,9 @@ def operator_can_delete_report(report: ShiftReport) -> bool:
 
 @app.context_processor
 def inject_helpers():
+    """Добавить в каждый шаблон функции для выбора Bootstrap-классов."""
     def report_status_badge_class(status: str) -> str:
+        """Преобразовать статус отчёта в цвет badge Bootstrap."""
         return {
             "Черновик": "secondary",
             "Отправлен": "primary",
@@ -122,6 +141,7 @@ def inject_helpers():
         }.get(status, "secondary")
 
     def line_equipment_badge_class(status: str) -> str:
+        """Преобразовать статус линии/оборудования в цвет badge Bootstrap."""
         return {
             "работает": "success",
             "остановлена": "danger",
@@ -139,10 +159,13 @@ def inject_helpers():
 
 @app.route("/register", methods=["GET", "POST"])
 def register():
+    """Показать форму регистрации и создать нового пользователя после POST."""
+    # Авторизованному пользователю регистрационная страница уже не нужна.
     if current_user.is_authenticated:
         return redirect(url_for("index"))
     form = RegisterForm()
     if form.validate_on_submit():
+        # Логин должен быть уникальным: по нему пользователь входит в систему.
         if User.query.filter_by(username=form.username.data).first():
             flash("Пользователь с таким именем уже существует.", "danger")
         else:
@@ -151,6 +174,7 @@ def register():
                 username=form.username.data.strip(),
                 role=form.role.data,
             )
+            # Пароль никогда не сохраняется открытым текстом, в БД попадает hash.
             user.set_password(form.password.data)
             db.session.add(user)
             db.session.commit()
@@ -161,15 +185,19 @@ def register():
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
+    """Авторизовать пользователя по логину и паролю."""
     if current_user.is_authenticated:
         return redirect(url_for("index"))
     form = LoginForm()
     if form.validate_on_submit():
+        # strip() убирает случайные пробелы вокруг логина, чтобы вход был стабильнее.
         user = User.query.filter_by(username=form.username.data.strip()).first()
         if user and user.check_password(form.password.data):
             login_user(user)
             flash(f"Добро пожаловать, {user.full_name}!", "success")
             next_page = request.args.get("next")
+            # Flask-Login передаёт next для возврата на исходную страницу.
+            # Разрешаем только относительные URL, чтобы не сделать open redirect.
             if next_page and next_page.startswith("/"):
                 return redirect(next_page)
             return redirect(url_for("index"))
@@ -180,6 +208,7 @@ def login():
 @app.route("/logout")
 @login_required
 def logout():
+    """Завершить пользовательскую сессию."""
     logout_user()
     flash("Вы вышли из системы.", "info")
     return redirect(url_for("login"))
@@ -191,9 +220,11 @@ def logout():
 @app.route("/")
 @login_required
 def index():
+    """Главная панель с краткими показателями за текущую дату."""
     today = date.today()
     q = ShiftReport.query.filter(ShiftReport.date == today)
 
+    # Отдельные агрегаты считаются в базе, чтобы не загружать все отчёты в Python.
     report_count = q.count()
     total_actual = db.session.scalar(
         db.select(func.coalesce(func.sum(ShiftReport.actual_quantity), 0)).where(
@@ -217,6 +248,7 @@ def index():
         )
     )
 
+    # Последние записи показываются как быстрый вход в карточки отчётов.
     recent = (
         ShiftReport.query.order_by(ShiftReport.created_at.desc()).limit(5).all()
     )
@@ -237,6 +269,7 @@ def index():
 
 
 def _apply_shift_filters(query):
+    """Применить GET-фильтры со страницы списка отчётов к SQLAlchemy-запросу."""
     date_from = request.args.get("date_from")
     date_to = request.args.get("date_to")
     shift_type = request.args.get("shift_type")
@@ -244,9 +277,11 @@ def _apply_shift_filters(query):
     status = request.args.get("status")
     if date_from:
         try:
+            # Дата приходит из input[type=date] в формате YYYY-MM-DD.
             df = datetime.strptime(date_from, "%Y-%m-%d").date()
             query = query.filter(ShiftReport.date >= df)
         except ValueError:
+            # Некорректная дата просто игнорируется: список останется доступным.
             pass
     if date_to:
         try:
@@ -264,6 +299,7 @@ def _apply_shift_filters(query):
 
 
 def _fill_line_choices(form, filter_line_id=None):
+    """Заполнить выпадающий список производственных линий в форме отчёта."""
     lines = ProductionLine.query.order_by(ProductionLine.name).all()
     form.line_id.choices = [(l.id, l.name) for l in lines]
 
@@ -271,9 +307,13 @@ def _fill_line_choices(form, filter_line_id=None):
 @app.route("/shifts")
 @login_required
 def shifts_list():
+    """Показать таблицу сменных отчётов с фильтрацией по GET-параметрам."""
+    # join нужен, чтобы связанные оператор и линия были доступны при сортировке
+    # и выводе без дополнительных ручных запросов в шаблоне.
     query = ShiftReport.query.join(ShiftReport.operator).join(ShiftReport.line)
     query = _apply_shift_filters(query)
     reports = query.order_by(ShiftReport.date.desc(), ShiftReport.id.desc()).all()
+    # Список линий нужен фильтру над таблицей.
     lines = ProductionLine.query.order_by(ProductionLine.name).all()
     return render_template(
         "shifts.html",
@@ -286,6 +326,9 @@ def shifts_list():
 @app.route("/shifts/new", methods=["GET", "POST"])
 @login_required
 def shifts_new():
+    """Создать новый сменный отчёт."""
+    # Мастер проверяет отчёты, но не создаёт их: ввод данных оставлен оператору
+    # и администратору.
     if current_user.role not in ("operator", "admin"):
         flash("Создавать отчёты могут операторы и администраторы.", "warning")
         return redirect(url_for("shifts_list"))
@@ -293,10 +336,13 @@ def shifts_new():
     form = ShiftReportForm()
     _fill_line_choices(form)
     if not form.line_id.choices:
+        # Без производственной линии отчёт некуда привязать.
         flash("Сначала добавьте производственную линию (администратор).", "warning")
         return redirect(url_for("shifts_list"))
 
     if current_user.role == "operator":
+        # Оператор не выбирает статус в шаблоне, поэтому валидатор обязательности
+        # снимается, а значение ниже принудительно ставится в "Черновик".
         form.status.validators = [WTOptional()]
 
     if form.validate_on_submit():
@@ -305,6 +351,8 @@ def shifts_new():
             if current_user.role == "admin" and form.status.data
             else "Черновик"
         )
+        # Все значения берутся из валидированной WTForms-формы; operator_id
+        # проставляется из текущей сессии, а не из пользовательского ввода.
         report = ShiftReport(
             date=form.date.data,
             shift_type=form.shift_type.data,
@@ -330,14 +378,19 @@ def shifts_new():
 @app.route("/shifts/<int:id>")
 @login_required
 def shifts_detail(id):
+    """Открыть карточку одного сменного отчёта."""
     report = db.session.get(ShiftReport, id)
     if report is None:
         abort(404)
+    # Форма смены статуса используется только мастером/администратором,
+    # но подготавливается здесь вместе с остальными данными карточки.
     status_form = ShiftReportStatusForm()
     status_form.status.data = report.status
     equipment_for_line = Equipment.query.filter_by(line_id=report.line_id).all()
 
     acc_form = AccidentForm()
+    # В аварийной записи оборудование можно не указывать, поэтому добавляется
+    # специальный вариант с id 0, который при сохранении превращается в None.
     acc_form.equipment_id.choices = [(0, "— не указано —")] + [
         (e.id, f"{e.name} ({e.inventory_number or 'б/н'})") for e in equipment_for_line
     ]
@@ -356,6 +409,7 @@ def shifts_detail(id):
 @app.route("/shifts/<int:id>/edit", methods=["GET", "POST"])
 @login_required
 def shifts_edit(id):
+    """Изменить содержимое существующего сменного отчёта."""
     report = db.session.get(ShiftReport, id)
     if report is None:
         abort(404)
@@ -366,9 +420,11 @@ def shifts_edit(id):
     form = ShiftReportForm(obj=report)
     _fill_line_choices(form)
     if current_user.role == "operator":
+        # Как и при создании, оператор не управляет статусом напрямую.
         form.status.validators = [WTOptional()]
 
     if form.validate_on_submit():
+        # Обновляем только поля отчёта, которые присутствуют в форме.
         report.date = form.date.data
         report.shift_type = form.shift_type.data
         report.line_id = form.line_id.data
@@ -380,6 +436,7 @@ def shifts_edit(id):
         report.accidents_count = form.accidents_count.data
         report.comment = form.comment.data
         if current_user.role == "admin" and form.status.data:
+            # Администратор может исправить статус прямо из формы редактирования.
             report.status = form.status.data
         db.session.commit()
         flash("Отчёт сохранён.", "success")
@@ -397,11 +454,13 @@ def shifts_edit(id):
 @login_required
 @master_or_admin
 def shifts_status(id):
+    """Обновить только статус отчёта без изменения производственных данных."""
     report = db.session.get(ShiftReport, id)
     if report is None:
         abort(404)
     form = ShiftReportStatusForm()
     if form.validate_on_submit():
+        # Это отдельный маршрут для мастера: он согласует отчёт, но не меняет цифры.
         report.status = form.status.data
         db.session.commit()
         flash("Статус отчёта обновлён.", "success")
@@ -413,6 +472,7 @@ def shifts_status(id):
 @app.route("/shifts/<int:id>/accident", methods=["POST"])
 @login_required
 def shifts_accident_add(id):
+    """Добавить детальную запись об аварийной ситуации к отчёту."""
     report = db.session.get(ShiftReport, id)
     if report is None:
         abort(404)
@@ -424,6 +484,7 @@ def shifts_accident_add(id):
         return redirect(url_for("shifts_detail", id=id))
 
     form = AccidentForm()
+    # Допустимое оборудование ограничено линией текущего отчёта.
     equipment_for_line = Equipment.query.filter_by(line_id=report.line_id).all()
     form.equipment_id.choices = [(0, "— не указано —")] + [
         (e.id, e.name) for e in equipment_for_line
@@ -433,6 +494,7 @@ def shifts_accident_add(id):
         eq_id = form.equipment_id.data or None
         if eq_id == 0:
             eq_id = None
+        # Детальная авария хранится отдельно от сводного счётчика в ShiftReport.
         acc = Accident(
             shift_report_id=report.id,
             equipment_id=eq_id,
@@ -442,8 +504,12 @@ def shifts_accident_add(id):
             actions_taken=form.actions_taken.data,
         )
         db.session.add(acc)
+        # flush выдаёт acc.id и отправляет INSERT в текущей транзакции, но commit
+        # ещё не делает. После этого можно посчитать все аварии отчёта.
         db.session.flush()
         detail_cnt = Accident.query.filter_by(shift_report_id=report.id).count()
+        # Сводное поле не уменьшаем, если оператор указал число больше детальных
+        # записей: оно может отражать аварии без подробного журнала.
         report.accidents_count = max(report.accidents_count or 0, detail_cnt)
         db.session.commit()
         flash("Запись об аварии добавлена.", "success")
@@ -456,6 +522,7 @@ def shifts_accident_add(id):
 @app.route("/shifts/<int:id>/delete", methods=["POST"])
 @login_required
 def shifts_delete(id):
+    """Удалить отчёт, если права и статус это позволяют."""
     report = db.session.get(ShiftReport, id)
     if report is None:
         abort(404)
@@ -474,6 +541,7 @@ def shifts_delete(id):
 @app.route("/lines")
 @login_required
 def lines_list():
+    """Показать справочник производственных линий."""
     lines = ProductionLine.query.order_by(ProductionLine.name).all()
     return render_template("lines.html", lines=lines)
 
@@ -482,6 +550,7 @@ def lines_list():
 @login_required
 @admin_required
 def lines_new():
+    """Добавить производственную линию в справочник."""
     form = ProductionLineForm()
     if form.validate_on_submit():
         line = ProductionLine(
@@ -501,11 +570,13 @@ def lines_new():
 @login_required
 @admin_required
 def lines_edit(id):
+    """Отредактировать карточку производственной линии."""
     line = db.session.get(ProductionLine, id)
     if line is None:
         abort(404)
     form = ProductionLineForm(obj=line)
     if form.validate_on_submit():
+        # populate_obj копирует одноимённые поля формы в модель SQLAlchemy.
         form.populate_obj(line)
         db.session.commit()
         flash("Линия обновлена.", "success")
@@ -517,12 +588,15 @@ def lines_edit(id):
 @login_required
 @admin_required
 def lines_delete(id):
+    """Удалить линию, если на неё не ссылаются отчёты и оборудование."""
     line = db.session.get(ProductionLine, id)
     if line is None:
         abort(404)
+    # Запрещаем удаление справочника, который уже участвует в истории отчётов.
     if ShiftReport.query.filter_by(line_id=id).first():
         flash("Нельзя удалить линию: есть связанные сменные отчёты.", "danger")
         return redirect(url_for("lines_list"))
+    # Оборудование удаляется отдельно, чтобы администратор явно видел зависимость.
     if Equipment.query.filter_by(line_id=id).first():
         flash("Нельзя удалить линию: сначала удалите оборудование.", "danger")
         return redirect(url_for("lines_list"))
@@ -538,6 +612,7 @@ def lines_delete(id):
 @app.route("/equipment")
 @login_required
 def equipment_list():
+    """Показать справочник оборудования по производственным линиям."""
     items = Equipment.query.join(Equipment.line).order_by(
         ProductionLine.name, Equipment.name
     ).all()
@@ -548,10 +623,13 @@ def equipment_list():
 @login_required
 @admin_required
 def equipment_new():
+    """Добавить оборудование и привязать его к производственной линии."""
     form = EquipmentForm()
     lines = ProductionLine.query.order_by(ProductionLine.name).all()
     form.line_id.choices = [(l.id, l.name) for l in lines]
     if not form.line_id.choices:
+        # Оборудование обязательно принадлежит линии, поэтому сначала нужен
+        # хотя бы один справочник ProductionLine.
         flash("Сначала добавьте производственную линию.", "warning")
         return redirect(url_for("lines_new"))
     if form.validate_on_submit():
@@ -574,6 +652,7 @@ def equipment_new():
 @login_required
 @admin_required
 def equipment_edit(id):
+    """Изменить данные оборудования."""
     eq = db.session.get(Equipment, id)
     if eq is None:
         abort(404)
@@ -597,9 +676,12 @@ def equipment_edit(id):
 @login_required
 @admin_required
 def equipment_delete(id):
+    """Удалить оборудование, если по нему нет записей аварий."""
     eq = db.session.get(Equipment, id)
     if eq is None:
         abort(404)
+    # Историю аварий сохраняем непротиворечивой: запись не должна ссылаться
+    # на уже удалённое оборудование.
     if Accident.query.filter_by(equipment_id=id).first():
         flash("Нельзя удалить оборудование: есть записи об авариях.", "danger")
         return redirect(url_for("equipment_list"))
@@ -615,7 +697,8 @@ def equipment_delete(id):
 @app.route("/reports")
 @login_required
 def reports_page():
-    # Сводка за последние 30 дней
+    """Показать страницу статистики за последние 30 календарных дней."""
+    # Сводка за последние 30 дней: сегодня плюс 29 дней назад.
     end = date.today()
     start = end - timedelta(days=29)
     q = ShiftReport.query.filter(
@@ -653,6 +736,7 @@ def reports_page():
 
 
 def _chart_date_range():
+    """Единый период для всех графиков на странице статистики."""
     end = date.today()
     start = end - timedelta(days=29)
     return start, end
@@ -661,6 +745,7 @@ def _chart_date_range():
 @app.route("/api/charts/production")
 @login_required
 def api_chart_production():
+    """JSON для графика фактического выпуска по датам."""
     start, end = _chart_date_range()
     rows = (
         db.session.execute(
@@ -671,6 +756,7 @@ def api_chart_production():
         )
         .all()
     )
+    # Chart.js ожидает отдельный массив подписей и массив значений.
     labels = [r[0].isoformat() for r in rows]
     data = [int(r[1] or 0) for r in rows]
     return jsonify({"labels": labels, "datasets": [{"label": "Факт, шт.", "data": data}]})
@@ -679,6 +765,7 @@ def api_chart_production():
 @app.route("/api/charts/defects")
 @login_required
 def api_chart_defects():
+    """JSON для графика количества брака по датам."""
     start, end = _chart_date_range()
     rows = (
         db.session.execute(
@@ -697,6 +784,7 @@ def api_chart_defects():
 @app.route("/api/charts/downtime")
 @login_required
 def api_chart_downtime():
+    """JSON для графика минут простоя по датам."""
     start, end = _chart_date_range()
     rows = (
         db.session.execute(
@@ -720,6 +808,7 @@ def api_chart_downtime():
 @app.route("/api/charts/downtime-reasons")
 @login_required
 def api_chart_downtime_reasons():
+    """JSON для круговой диаграммы причин простоев."""
     start, end = _chart_date_range()
     rows = (
         db.session.execute(
@@ -734,6 +823,8 @@ def api_chart_downtime_reasons():
         )
         .all()
     )
+    # Пустые причины исключаются на уровне SQL, но запасное значение оставлено
+    # на случай будущих изменений в запросе или данных.
     labels = [r[0] or "Не указано" for r in rows]
     data = [int(r[1]) for r in rows]
     return jsonify({"labels": labels, "data": data})
@@ -745,6 +836,8 @@ def api_chart_downtime_reasons():
 @app.route("/export/shifts.csv")
 @login_required
 def export_shifts_csv():
+    """Сформировать CSV-файл со всеми сменными отчётами."""
+    # StringIO позволяет собрать CSV в памяти и вернуть его как HTTP-ответ.
     output = StringIO()
     writer = csv.writer(output, delimiter=";")
     writer.writerow(
@@ -793,6 +886,7 @@ def export_shifts_csv():
                 (r.comment or "").replace("\n", " "),
             ]
         )
+    # BOM помогает Excel корректно распознать UTF-8 с русскими заголовками.
     bom = "\ufeff"
     data = bom + output.getvalue()
     return Response(
@@ -812,6 +906,7 @@ def init_db_command():
     """Создать папку instance и таблицы БД."""
     import os
 
+    # instance_path находится вне пакета приложения и подходит для SQLite-файла.
     os.makedirs(app.instance_path, exist_ok=True)
     db.create_all()
     print("База данных инициализирована.")
@@ -822,10 +917,13 @@ def seed_db_command():
     """Заполнить БД демонстрационными данными (очищает существующие записи)."""
     import os
 
+    # Команда пересоздаёт таблицы целиком, поэтому её стоит запускать только
+    # для учебной/демонстрационной базы.
     os.makedirs(app.instance_path, exist_ok=True)
     db.drop_all()
     db.create_all()
 
+    # Демо-пользователи покрывают все роли, чтобы можно было проверить права.
     users_data = [
         ("Администратор Системы", "admin", "admin123", "admin"),
         ("Иванов Пётр Сергеевич", "master", "master123", "master"),
@@ -846,6 +944,7 @@ def seed_db_command():
     ]
     lines = []
     for name, desc, loc, st in lines_data:
+        # flush ниже нужен, чтобы у линий появились id до создания оборудования.
         ln = ProductionLine(
             name=name, description=desc, location=loc, status=st
         )
@@ -865,6 +964,7 @@ def seed_db_command():
     ]
     eq_objs = []
     for lid, name, etype, inv, st in equipment_specs:
+        # lid здесь индекс в списке lines, а в модель записывается реальный id БД.
         e = Equipment(
             line_id=lines[lid].id,
             name=name,
@@ -900,6 +1000,8 @@ def seed_db_command():
     base = date.today() - timedelta(days=14)
     reports = []
     for i in range(10):
+        # Даты и значения немного варьируются, чтобы графики и предупреждения
+        # на карточке отчёта показывали разные сценарии.
         d = base + timedelta(days=i % 7 + (i // 7) * 2)
         if i == 0:
             d = date.today()

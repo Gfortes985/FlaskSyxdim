@@ -1,10 +1,12 @@
 {% extends "base.html" %}
 {% block title %}{{ title }} — Журнал смен{% endblock %}
 {% block content %}
+{# Один шаблон используется для создания и редактирования производственной линии. #}
 <h1 class="h3 mb-4">{{ title }}</h1>
 <div class="card shadow-sm" style="max-width: 640px">
   <div class="card-body">
     <form method="post">
+      {# hidden_tag добавляет CSRF-токен Flask-WTF. #}
       {{ form.hidden_tag() }}
       <div class="mb-3">
         {{ form.name.label(class="form-label") }}

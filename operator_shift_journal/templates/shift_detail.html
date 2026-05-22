@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Отчёт №{{ report.id }} — Журнал смен{% endblock %}
 {% block content %}
+{# Карточка показывает один отчёт: заголовок, статус, расчёты и журнал аварий. #}
 <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
   <div>
     <h1 class="h3 mb-1">Сменный отчёт №{{ report.id }}</h1>
@@ -11,10 +12,12 @@
   </div>
 </div>
 
+{# warnings() вычисляет предупреждения на модели по плану, браку, простоям и авариям. #}
 {% for w in report.warnings() %}
 <div class="alert alert-warning py-2">{{ w }}</div>
 {% endfor %}
 
+{# Левая колонка показывает сохранённые поля отчёта, правая — производные расчёты. #}
 <div class="row g-3 mb-4">
   <div class="col-lg-8">
     <div class="card h-100 shadow-sm">
@@ -39,6 +42,7 @@
     <div class="card h-100 shadow-sm">
       <div class="card-header">Расчёты</div>
       <div class="card-body">
+        {# Значения сохраняются в переменные, чтобы не вызывать методы несколько раз. #}
         {% set pc = report.plan_completion_percent() %}
         {% set dp = report.defect_percent() %}
         {% set ph = report.productivity_per_hour() %}
@@ -54,6 +58,7 @@
   </div>
 </div>
 
+{# Мастер и администратор меняют статус отдельной формой без редактирования цифр. #}
 {% if show_status_master %}
 <div class="card mb-4">
   <div class="card-header">Смена статуса (мастер / администратор)</div>
@@ -72,12 +77,14 @@
 </div>
 {% endif %}
 
+{# Набор действий зависит от прав, рассчитанных в маршруте shifts_detail(). #}
 <div class="d-flex flex-wrap gap-2 mb-4">
   {% if can_edit_content %}
   <a href="{{ url_for('shifts_edit', id=report.id) }}" class="btn btn-primary">Редактировать</a>
   {% endif %}
   {% if can_delete %}
   <form method="post" action="{{ url_for('shifts_delete', id=report.id) }}" onsubmit="return confirm('Удалить отчёт?');">
+    {# Для обычной HTML-формы удаления CSRF-токен добавляется вручную. #}
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <button type="submit" class="btn btn-danger">Удалить</button>
   </form>
@@ -86,6 +93,7 @@
 </div>
 
 <h2 class="h5 mb-3">Журнал аварийных ситуаций</h2>
+{# Детальные аварии сортируются по времени прямо перед выводом. #}
 <div class="table-responsive mb-4">
   <table class="table table-bordered bg-white shadow-sm">
     <thead class="table-light">
@@ -113,11 +121,13 @@
   </table>
 </div>
 
+{# Добавление аварий доступно проверяющим ролям и тем, кто может редактировать отчёт. #}
 {% if show_status_master or can_edit_content %}
 <div class="card shadow-sm">
   <div class="card-header">Добавить запись об аварии</div>
   <div class="card-body">
     <form method="post" action="{{ url_for('shifts_accident_add', id=report.id) }}">
+      {# hidden_tag содержит CSRF-токен для POST-запроса добавления аварии. #}
       {{ accident_form.hidden_tag() }}
       <div class="row">
         <div class="col-md-4 mb-3">

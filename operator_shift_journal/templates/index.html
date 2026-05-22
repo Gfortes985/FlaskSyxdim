@@ -1,9 +1,11 @@
 {% extends "base.html" %}
 {% block title %}Главная — Журнал смен{% endblock %}
 {% block content %}
+{# Главная страница получает уже рассчитанные агрегаты из маршрута index(). #}
 <h1 class="h3 mb-4">Панель управления</h1>
 <p class="text-muted">Показатели за сегодня: <strong>{{ today.strftime('%d.%m.%Y') }}</strong></p>
 
+{# Карточки показывают быстрые KPI за текущую дату. #}
 <div class="row g-3 mb-4">
   <div class="col-sm-6 col-xl-4">
     <div class="card stat-card h-100">
@@ -47,8 +49,10 @@
   </div>
 </div>
 
+{# Список последних отчётов помогает быстро открыть недавно созданные записи. #}
 <div class="d-flex justify-content-between align-items-center mb-2">
   <h2 class="h5 mb-0">Последние сменные отчёты</h2>
+  {# Создавать отчёты разрешено только оператору и администратору. #}
   {% if current_user.role in ('operator', 'admin') %}
   <a href="{{ url_for('shifts_new') }}" class="btn btn-sm btn-primary">Новый отчёт</a>
   {% endif %}
@@ -68,6 +72,7 @@
       </thead>
       <tbody>
         {% for r in recent_reports %}
+        {# report_status_badge_class приходит из context_processor в app.py. #}
         <tr>
           <td>{{ r.date.strftime('%d.%m.%Y') }}</td>
           <td>{{ r.shift_type }}</td>

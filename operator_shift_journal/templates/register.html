@@ -1,12 +1,14 @@
 {% extends "base.html" %}
 {% block title %}Регистрация — Журнал смен{% endblock %}
 {% block content %}
+{# Регистрация создаёт пользователя; в учебном режиме роль выбирается сразу. #}
 <div class="row justify-content-center">
   <div class="col-md-6 col-lg-5">
     <h1 class="h3 mb-4">Регистрация</h1>
     <div class="card shadow-sm">
       <div class="card-body">
         <form method="post">
+          {# hidden_tag выводит CSRF-токен и скрытые поля формы. #}
           {{ form.hidden_tag() }}
           <div class="mb-3">
             {{ form.full_name.label(class="form-label") }}
@@ -26,6 +28,7 @@
           <div class="mb-3">
             {{ form.role.label(class="form-label") }}
             {{ form.role(class="form-select") }}
+            {# Подсказка объясняет, почему роль доступна пользователю при регистрации. #}
             <div class="form-text">Учебный режим: роль выбирается при регистрации.</div>
             {% for e in form.role.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
           </div>

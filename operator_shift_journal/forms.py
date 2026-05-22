@@ -13,6 +13,8 @@ from wtforms import (
 from wtforms.validators import DataRequired, Length, NumberRange, Optional
 
 
+# Наборы choices вынесены в константы, чтобы формы и шаблоны использовали
+# одинаковые допустимые значения для смен, статусов и ролей.
 SHIFT_TYPES = [
     ("Утренняя", "Утренняя"),
     ("Дневная", "Дневная"),
@@ -60,12 +62,16 @@ SEVERITY_LEVELS = [
 
 
 class LoginForm(FlaskForm):
+    """Форма входа: логин и пароль проверяются в маршруте login."""
+
     username = StringField("Имя пользователя", validators=[DataRequired(), Length(max=64)])
     password = PasswordField("Пароль", validators=[DataRequired()])
     submit = SubmitField("Войти")
 
 
 class RegisterForm(FlaskForm):
+    """Форма регистрации нового пользователя в учебном режиме приложения."""
+
     full_name = StringField("ФИО", validators=[DataRequired(), Length(max=128)])
     username = StringField("Имя пользователя", validators=[DataRequired(), Length(max=64)])
     password = PasswordField("Пароль", validators=[DataRequired(), Length(min=4)])
@@ -74,8 +80,12 @@ class RegisterForm(FlaskForm):
 
 
 class ShiftReportForm(FlaskForm):
+    """Основная форма создания и редактирования сменного отчёта."""
+
+    # DateField ожидает строку YYYY-MM-DD, которую браузер отправляет из input date.
     date = DateField("Дата", validators=[DataRequired()], format="%Y-%m-%d")
     shift_type = SelectField("Тип смены", choices=SHIFT_TYPES, validators=[DataRequired()])
+    # coerce=int превращает выбранное значение из HTML-строки в id линии.
     line_id = SelectField("Производственная линия", coerce=int, validators=[DataRequired()])
     planned_quantity = IntegerField(
         "План выпуска", validators=[DataRequired(), NumberRange(min=0)]
@@ -87,10 +97,12 @@ class ShiftReportForm(FlaskForm):
         "Количество брака", validators=[DataRequired(), NumberRange(min=0)]
     )
     downtime_minutes = IntegerField(
+        # 1440 минут ограничивают простой пределами суток.
         "Простой, мин", validators=[DataRequired(), NumberRange(min=0, max=1440)]
     )
     downtime_reason = SelectField("Причина простоя", choices=DOWNTIME_REASONS)
     accidents_count = IntegerField(
+        # Это сводное число может быть больше количества детальных записей аварий.
         "Количество аварий (сводно)", validators=[DataRequired(), NumberRange(min=0)]
     )
     comment = TextAreaField("Комментарий", validators=[Optional(), Length(max=4000)])
@@ -99,11 +111,15 @@ class ShiftReportForm(FlaskForm):
 
 
 class ShiftReportStatusForm(FlaskForm):
+    """Узкая форма для смены статуса мастером или администратором."""
+
     status = SelectField("Новый статус", choices=REPORT_STATUSES, validators=[DataRequired()])
     submit = SubmitField("Обновить статус")
 
 
 class ProductionLineForm(FlaskForm):
+    """Форма справочника производственных линий."""
+
     name = StringField("Название", validators=[DataRequired(), Length(max=128)])
     description = TextAreaField("Описание", validators=[Optional(), Length(max=4000)])
     location = StringField("Расположение", validators=[Optional(), Length(max=256)])
@@ -112,12 +128,15 @@ class ProductionLineForm(FlaskForm):
 
 
 class EquipmentForm(FlaskForm):
+    """Форма справочника оборудования."""
+
     line_id = SelectField("Производственная линия", coerce=int, validators=[DataRequired()])
     name = StringField("Название", validators=[DataRequired(), Length(max=128)])
     equipment_type = StringField("Тип оборудования", validators=[Optional(), Length(max=128)])
     inventory_number = StringField("Инвентарный номер", validators=[Optional(), Length(max=64)])
     status = SelectField("Статус", choices=LINE_STATUSES, validators=[DataRequired()])
     last_service_date = DateField(
+        # Поле необязательное, но если заполнено, должно прийти в формате input date.
         "Дата последнего обслуживания",
         validators=[Optional()],
         format="%Y-%m-%d",
@@ -126,12 +145,15 @@ class EquipmentForm(FlaskForm):
 
 
 class AccidentForm(FlaskForm):
+    """Форма добавления аварийной ситуации в карточке сменного отчёта."""
+
     equipment_id = SelectField(
         "Оборудование",
         coerce=int,
         validators=[Optional()],
     )
     accident_time = DateTimeLocalField(
+        # DateTimeLocalField соответствует HTML input datetime-local.
         "Время аварии",
         format="%Y-%m-%dT%H:%M",
         validators=[DataRequired()],

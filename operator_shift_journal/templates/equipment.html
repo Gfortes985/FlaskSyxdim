@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Оборудование — Журнал смен{% endblock %}
 {% block content %}
+{# Справочник оборудования группируется по линиям через сортировку в маршруте. #}
 <div class="d-flex justify-content-between align-items-center mb-4">
   <h1 class="h3 mb-0">Оборудование</h1>
   {% if current_user.role == 'admin' %}
@@ -24,6 +25,7 @@
       </thead>
       <tbody>
         {% for item in items %}
+        {# item.line доступен через relationship Equipment.line. #}
         <tr>
           <td>{{ item.name }}</td>
           <td>{{ item.line.name }}</td>
@@ -35,6 +37,7 @@
             {% if current_user.role == 'admin' %}
             <a href="{{ url_for('equipment_edit', id=item.id) }}" class="btn btn-sm btn-outline-primary">Изменить</a>
             <form class="d-inline" method="post" action="{{ url_for('equipment_delete', id=item.id) }}" onsubmit="return confirm('Удалить оборудование?');">
+              {# POST и CSRF защищают удаление от случайного GET-перехода. #}
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <button type="submit" class="btn btn-sm btn-outline-danger">Удалить</button>
             </form>

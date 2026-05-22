@@ -1,9 +1,11 @@
 {% extends "base.html" %}
 {% block title %}Статистика — Журнал смен{% endblock %}
 {% block head_extra %}
+{# Chart.js нужен только странице статистики, поэтому подключается в этом блоке. #}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 {% endblock %}
 {% block content %}
+{# Сводные числа рассчитаны на сервере за тот же период, что и графики. #}
 <h1 class="h3 mb-2">Отчёты и статистика</h1>
 <p class="text-muted">Период: {{ period_start.strftime('%d.%m.%Y') }} — {{ period_end.strftime('%d.%m.%Y') }}</p>
 
@@ -21,6 +23,7 @@
   </div>
 </div>
 
+{# Canvas-элементы заполняются скриптом static/js/charts.js после загрузки страницы. #}
 <div class="row g-4">
   <div class="col-lg-6">
     <div class="card shadow-sm h-100">
@@ -61,5 +64,6 @@
 </div>
 {% endblock %}
 {% block scripts %}
+{# Скрипт запрашивает JSON из /api/charts/* и рисует графики Chart.js. #}
 <script src="{{ url_for('static', filename='js/charts.js') }}"></script>
 {% endblock %}
